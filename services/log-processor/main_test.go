@@ -222,13 +222,27 @@ func waitHandler(t *testing.T, js *fakeJetStream, done chan error) {
 	}
 }
 
+func TestRun_publishesNothingWithoutLogs(t *testing.T) {
+	js := &fakeJetStream{}
+	tick, stop, done := startRun(t, js)
+
+	tick <- time.Now()
+	stop <- os.Interrupt
+
+	if err := <-done; err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if len(js.published) != 0 {
+		t.Fatalf("published = %v, want none", js.published)
+	}
+}
+
 func TestRun_createsMissingStreamsPublishesMetricsAndStops(t *testing.T) {
 	logs := captureLog(t)
 	js := &fakeJetStream{streamInfoErr: nats.ErrStreamNotFound}
 	tick, stop, done := startRun(t, js)
 	waitHandler(t, js, done)
 
-	tick <- time.Now() // no logs yet: nothing to publish
 	js.handlerFunc()(logMsg(`{"service":"api","level":"INFO"}`))
 	js.handlerFunc()(logMsg(`{"service":"api","level":"ERROR"}`))
 	tick <- time.Now()
